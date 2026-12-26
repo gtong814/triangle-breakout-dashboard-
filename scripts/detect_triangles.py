@@ -18,26 +18,54 @@ TICKERS = [
     "09660.HK",
     "02276.HK",
 ]
-PERIOD = "6mo"
+PERIOD = "1y"
 INTERVAL = "1d"
 LENGTH = 14
 K_SLOPE = 1.0
 METHOD = "atr"
 
 
-def fetch_history(symbol: str) -> pd.DataFrame:
-    for wait in (0, 1.5, 3.0):
+def fetch_stooq_hk(symbol: str) -> pd.DataFrame:
+    code = symbol.replace(".HK", "").lstrip("0") or "0"
+    url = f"https://stooq.com/q/d/l/?s={code}.hk&i=d"
+    try:
+        df = pd.read_csv(url)
+        if df.empty or "Close" not in df.columns:
+            return pd.DataFrame()
+        df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+        df = df.dropna(subset=["Date", "High", "Low", "Close"]).set_index("Date").sort_index()
+        return df.tail(180)
+    except Exception:
+        return pd.DataFrame()
+
+
+def fetch_history(symbol: str) -> tuple[pd.DataFrame, str]:
+    for wait in (0, 1.5):
         if wait:
             time.sleep(wait)
-        df = yf.download(symbol, period=PERIOD, interval=INTERVAL, auto_adjust=True, progress=False, threads=False)
-        if isinstance(df.columns, pd.MultiIndex):
-            df.columns = df.columns.get_level_values(0)
-        if not df.empty and {"High", "Low", "Close"}.issubset(df.columns):
-            return df.dropna(subset=["High", "Low", "Close"])
-        hist = yf.Ticker(symbol).history(period=PERIOD, interval=INTERVAL, auto_adjust=True)
-        if not hist.empty and {"High", "Low", "Close"}.issubset(hist.columns):
-            return hist.dropna(subset=["High", "Low", "Close"])
-    return pd.DataFrame()
+        try:
+            df = yf.download(
+                symbol,
+                period=PERIOD,
+                interval=INTERVAL,
+                auto_adjust=True,
+                progress=False,
+                threads=False,
+            )
+            if isinstance(df.columns, pd.MultiIndex):
+                df.columns = df.columns.get_level_values(0)
+            if not df.empty and {"High", "Low", "Close"}.issubset(df.columns):
+                clean = df.dropna(subset=["High", "Low", "Close"])
+                if len(clean) >= LENGTH * 3 + 2:
+                    return clean, "yfinance"
+        except Exception:
+            pass
+
+    stooq_df = fetch_stooq_hk(symbol)
+    if not stooq_df.empty and len(stooq_df) >= LENGTH * 3 + 2:
+        return stooq_df, "stooq"
+
+    return pd.DataFrame(), "none"
 
 
 def compute_slope(df: pd.DataFrame, length: int, k: float, method: str) -> pd.Series:
@@ -63,11 +91,20 @@ def compute_slope(df: pd.DataFrame, length: int, k: float, method: str) -> pd.Se
 
 
 def detect_triangle_breakout(symbol: str) -> dict:
-    df = fetch_history(symbol)
-    if df.empty or len(df) < LENGTH * 3 + 2:
-        last_date = str(df.index[-1].date()) if not df.empty else None
-        return {"symbol": symbol, "date": last_date, "close": None, "upper": None, "lower": None, "signal": "INSUFFICIENT_DATA"}
+    df, source = fetch_history(symbol)
+    if df.empty:
+        print(f"[WARN] {symbol}: NO_DATA")
+        return {
+            "symbol": symbol,
+            "date": None,
+            "close": None,
+            "upper": None,
+            "lower": None,
+            "signal": "NO_DATA",
+            "source": source,
+        }
 
+    print(f"[OK] {symbol}: rows={len(df)} source={source} last={df.index[-1].date()}")
     highs = df["High"].to_numpy(dtype=float)
     lows = df["Low"].to_numpy(dtype=float)
     closes = df["Close"].to_numpy(dtype=float)
@@ -117,6 +154,7 @@ def detect_triangle_breakout(symbol: str) -> dict:
         "upper": None if np.isnan(u_now) else round(u_now, 4),
         "lower": None if np.isnan(l_now) else round(l_now, 4),
         "signal": signal,
+        "source": source,
     }
 
 
@@ -124,7 +162,7 @@ def main() -> None:
     results = []
     for ticker in TICKERS:
         results.append(detect_triangle_breakout(ticker))
-        time.sleep(1.2)
+        time.sleep(1.0)
 
     payload = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
