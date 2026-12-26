@@ -26,18 +26,26 @@ METHOD = "atr"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "application/json",
+    "Accept": "application/json, text/plain, */*",
+    "Referer": "https://finance.yahoo.com/",
 }
 
 
-def fetch_yahoo_chart(symbol: str) -> tuple[pd.DataFrame, str | None]:
-    code = symbol.replace(".HK", "").zfill(4)
-    candidates = [f"{code}.HK", symbol]
-    seen = []
-    symbols = [s for s in candidates if not (s in seen or seen.append(s))]
+def _hk_candidates(symbol: str) -> list[str]:
+    raw = symbol.upper().replace(".HK", "").strip()
+    no_zero = raw.lstrip("0") or "0"
+    zfill4 = raw.zfill(4)
+    out = []
+    for c in (no_zero, zfill4, raw):
+        s = f"{c}.HK"
+        if s not in out:
+            out.append(s)
+    return out
 
+
+def fetch_yahoo_chart(symbol: str) -> tuple[pd.DataFrame, str | None]:
     last_err = None
-    for sym in symbols:
+    for sym in _hk_candidates(symbol):
         for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
             url = f"https://{host}/v8/finance/chart/{sym}?range={RANGE}&interval={INTERVAL}&includePrePost=false"
             try:
@@ -70,8 +78,92 @@ def fetch_yahoo_chart(symbol: str) -> tuple[pd.DataFrame, str | None]:
                 last_err = f"{sym}@{host}:ROWS_{len(df)}"
             except Exception as e:
                 last_err = f"{sym}@{host}:{type(e).__name__}"
-            time.sleep(0.4)
-    return pd.DataFrame(), last_err or "NO_DATA"
+            time.sleep(0.25)
+    return pd.DataFrame(), last_err or "YAHOO_NO_DATA"
+
+
+def fetch_tencent_hk(symbol: str) -> tuple[pd.DataFrame, str | None]:
+    code = symbol.upper().replace(".HK", "").strip().zfill(5)
+    url = f"https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?_var=kline_dayqfq&param=hk{code},day,,,200,qfq"
+    try:
+        r = requests.get(url, headers={"User-Agent": HEADERS["User-Agent"], "Referer": "https://gu.qq.com/"}, timeout=15)
+        if r.status_code != 200:
+            return pd.DataFrame(), f"tencent:HTTP_{r.status_code}"
+        txt = r.text.strip()
+        if "=" in txt:
+            txt = txt.split("=", 1)[1].strip().rstrip(";")
+        data = json.loads(txt)
+        node = (
+            ((data.get("data") or {}).get(f"hk{code}") or {}).get("qfqday")
+            or ((data.get("data") or {}).get(f"hk{code}") or {}).get("day")
+            or []
+        )
+        if not node:
+            return pd.DataFrame(), "tencent:EMPTY"
+        rows = []
+        for row in node:
+            if len(row) >= 5:
+                rows.append({
+                    "Date": row[0],
+                    "Open": float(row[1]),
+                    "Close": float(row[2]),
+                    "High": float(row[3]),
+                    "Low": float(row[4]),
+                })
+        df = pd.DataFrame(rows)
+        if df.empty:
+            return pd.DataFrame(), "tencent:EMPTY_DF"
+        df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+        df = df.dropna(subset=["Date", "High", "Low", "Close"]).set_index("Date").sort_index().tail(200)
+        if len(df) >= LENGTH * 2 + 2:
+            return df, None
+        return pd.DataFrame(), f"tencent:ROWS_{len(df)}"
+    except Exception as e:
+        return pd.DataFrame(), f"tencent:{type(e).__name__}"
+
+
+def fetch_stooq_hk(symbol: str) -> tuple[pd.DataFrame, str | None]:
+    code = symbol.upper().replace(".HK", "").lstrip("0") or "0"
+    url = f"https://stooq.com/q/d/l/?s={code}.hk&i=d"
+    try:
+        r = requests.get(url, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=15)
+        if r.status_code != 200 or not r.text.strip() or r.text.lstrip().startswith("<"):
+            return pd.DataFrame(), f"stooq:HTTP_{r.status_code}"
+        from io import StringIO
+        df = pd.read_csv(StringIO(r.text))
+        if df.empty or "Close" not in df.columns:
+            return pd.DataFrame(), "stooq:NO_CLOSE"
+        df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+        df = df.dropna(subset=["Date", "High", "Low", "Close"]).set_index("Date").sort_index().tail(200)
+        if len(df) >= LENGTH * 2 + 2:
+            return df, None
+        return pd.DataFrame(), f"stooq:ROWS_{len(df)}"
+    except Exception as e:
+        return pd.DataFrame(), f"stooq:{type(e).__name__}"
+
+
+def fetch_history(symbol: str) -> tuple[pd.DataFrame, str, str | None]:
+    errors = []
+
+    df_tx, err_tx = fetch_tencent_hk(symbol)
+    if not df_tx.empty:
+        return df_tx, "tencent_hk", None
+    if err_tx:
+        errors.append(err_tx)
+
+    df_yf, err_yf = fetch_yahoo_chart(symbol)
+    if not df_yf.empty:
+        return df_yf, "yahoo_chart", None
+    if err_yf:
+        errors.append(err_yf)
+
+    df_st, err_st = fetch_stooq_hk(symbol)
+    if not df_st.empty:
+        return df_st, "stooq", None
+    if err_st:
+        errors.append(err_st)
+
+    return pd.DataFrame(), "none", " | ".join(errors)
 
 
 def compute_slope(df: pd.DataFrame, length: int, k: float, method: str) -> pd.Series:
@@ -97,7 +189,7 @@ def compute_slope(df: pd.DataFrame, length: int, k: float, method: str) -> pd.Se
 
 
 def detect_triangle_breakout(symbol: str) -> dict:
-    df, err = fetch_yahoo_chart(symbol)
+    df, source, err = fetch_history(symbol)
     if df.empty:
         print(f"[WARN] {symbol}: {err}")
         return {
@@ -107,7 +199,7 @@ def detect_triangle_breakout(symbol: str) -> dict:
             "upper": None,
             "lower": None,
             "signal": "NO_DATA",
-            "source": "none",
+            "source": source,
             "error": err,
         }
 
@@ -148,7 +240,6 @@ def detect_triangle_breakout(symbol: str) -> dict:
     u_now, u_prev = float(upper[-1]), float(upper[-2])
     l_now, l_prev = float(lower[-1]), float(lower[-2])
 
-    # 防呆：若上下軌倒掛，重置為最近高低點區間參考值
     if not np.isnan(u_now) and not np.isnan(l_now) and u_now < l_now:
         u_now = float(np.max(highs[-LENGTH * 2 :]))
         l_now = float(np.min(lows[-LENGTH * 2 :]))
@@ -160,7 +251,7 @@ def detect_triangle_breakout(symbol: str) -> dict:
     elif not np.isnan(l_now) and not np.isnan(l_prev) and c_prev >= l_prev and c_now < l_now:
         signal = "LOWER_BREAKOUT"
 
-    print(f"[OK] {symbol}: rows={len(df)} last={df.index[-1].date()} close={c_now:.4f}")
+    print(f"[OK] {symbol}: rows={len(df)} source={source} last={df.index[-1].date()} close={c_now:.4f}")
     return {
         "symbol": symbol,
         "date": str(df.index[-1].date()),
@@ -168,7 +259,7 @@ def detect_triangle_breakout(symbol: str) -> dict:
         "upper": None if np.isnan(u_now) else round(u_now, 4),
         "lower": None if np.isnan(l_now) else round(l_now, 4),
         "signal": signal,
-        "source": "yahoo_chart",
+        "source": source,
         "error": None,
     }
 
@@ -177,7 +268,7 @@ def main() -> None:
     results = []
     for ticker in TICKERS:
         results.append(detect_triangle_breakout(ticker))
-        time.sleep(0.8)
+        time.sleep(0.5)
 
     payload = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
