@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T01:27:36.359245+00:00",
+  "updated_at": "2026-12-26T01:35:48.639784+00:00",
   "params": {
     "length": 14,
     "k": 1.0,
@@ -11,9 +11,10 @@
       "symbol": "0700.HK",
       "date": "2026-12-24",
       "close": 358.8,
-      "upper": 399.2439,
-      "lower": 356.0704,
-      "signal": "NONE"
+      "upper": 358.0018,
+      "lower": 678.1547,
+      "signal": "NONE",
+      "source": "yfinance"
     },
     {
       "symbol": "01177.HK",
@@ -21,7 +22,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     },
     {
       "symbol": "01651.HK",
@@ -29,7 +31,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     },
     {
       "symbol": "00697.HK",
@@ -37,7 +40,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     },
     {
       "symbol": "02318.HK",
@@ -45,7 +49,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     },
     {
       "symbol": "01093.HK",
@@ -53,7 +58,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     },
     {
       "symbol": "02692.HK",
@@ -61,7 +67,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     },
     {
       "symbol": "09880.HK",
@@ -69,7 +76,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     },
     {
       "symbol": "09660.HK",
@@ -77,7 +85,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     },
     {
       "symbol": "02276.HK",
@@ -85,7 +94,8 @@
       "close": null,
       "upper": null,
       "lower": null,
-      "signal": "INSUFFICIENT_DATA"
+      "signal": "NO_DATA",
+      "source": "none"
     }
   ]
 }
