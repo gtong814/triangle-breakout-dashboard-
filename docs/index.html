@@ -5,12 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Triangle Breakout Dashboard</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #e2e8f0; }
-    .toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0; }
-    button, input { padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      max-width: 1120px;
+      margin: 1.5rem auto;
+      padding: 0 1rem;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    h1 { margin: 0 0 0.35rem; font-size: 1.5rem; }
+    .toolbar {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 0.9rem 0;
+    }
+    button, input {
+      padding: 0.45rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 0.92rem;
+    }
+    button { cursor: pointer; }
     button.active { background: #2563eb; border-color: #3b82f6; }
-    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden; }
-    th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #334155; }
+    input { min-width: 220px; }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: #1e293b;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 780px;
+    }
+    th, td {
+      padding: 0.6rem 0.7rem;
+      text-align: left;
+      border-bottom: 1px solid #334155;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      cursor: pointer;
+      user-select: none;
+      background: #162033;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    th:hover { color: #ffffff; }
     .up { color: #22c55e; font-weight: 700; }
     .down { color: #ef4444; font-weight: 700; }
     .muted { color: #94a3b8; font-size: 0.9rem; }
@@ -23,14 +72,33 @@
     <button class="active" data-filter="ALL">全部</button>
     <button data-filter="UPPER_BREAKOUT">上突破</button>
     <button data-filter="LOWER_BREAKOUT">下突破</button>
-    <input id="search" type="search" placeholder="搜尋代號（如 00700.HK、NVDA）" />
+    <input
+      id="search"
+      type="search"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      spellcheck="false"
+      placeholder="搜尋代號（如 0700.HK、01651.HK）"
+    />
   </div>
-  <table>
-    <thead>
-      <tr><th>代號</th><th>日期</th><th>收盤價</th><th>上軌</th><th>下軌</th><th>訊號</th></tr>
-    </thead>
-    <tbody id="rows"></tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-key="symbol">代號</th>
+          <th data-key="date">日期</th>
+          <th data-key="close">收盤價</th>
+          <th data-key="upper">上軌</th>
+          <th data-key="lower">下軌</th>
+          <th data-key="distUpper">距上軌 %</th>
+          <th data-key="distLower">距下軌 %</th>
+          <th data-key="signal">訊號</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
 
   <script>
     const RAW_JSON_URL =
@@ -38,24 +106,61 @@
 
     let items = [];
     let filter = "ALL";
+    let sortKey = "distUpper";
+    let sortAsc = true;
+
+    function calcDist(close, level) {
+      if (typeof close !== "number" || typeof level !== "number" || close === 0) return null;
+      return ((level - close) / close) * 100;
+    }
+
+    function fmtPct(v) {
+      if (v === null || Number.isNaN(v)) return "-";
+      const sign = v > 0 ? "+" : "";
+      return `${sign}${v.toFixed(2)}%`;
+    }
 
     function render() {
       const q = document.getElementById("search").value.trim().toUpperCase();
       const tbody = document.getElementById("rows");
-      const filtered = items.filter(it => {
-        const matchSig = filter === "ALL" || it.signal === filter;
-        const matchQ = !q || (it.symbol || "").toUpperCase().includes(q);
-        return matchSig && matchQ;
+
+      const enriched = items
+        .map(it => ({
+          ...it,
+          distUpper: calcDist(it.close, it.upper),
+          distLower: calcDist(it.close, it.lower),
+        }))
+        .filter(it => {
+          const matchSig = filter === "ALL" || it.signal === filter;
+          const matchQ = !q || (it.symbol || "").toUpperCase().includes(q);
+          return matchSig && matchQ;
+        });
+
+      enriched.sort((a, b) => {
+        const va = a[sortKey];
+        const vb = b[sortKey];
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        if (typeof va === "string" || typeof vb === "string") {
+          return sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+        }
+        return sortAsc ? va - vb : vb - va;
       });
-      tbody.innerHTML = filtered.map(it => {
+
+      tbody.innerHTML = enriched.map(it => {
         const cls = it.signal === "UPPER_BREAKOUT" ? "up" : it.signal === "LOWER_BREAKOUT" ? "down" : "muted";
         const label = it.signal === "UPPER_BREAKOUT" ? "▲ 上突破" : it.signal === "LOWER_BREAKOUT" ? "▼ 下突破" : "無突破";
+        const upCls = typeof it.distUpper === "number" && it.distUpper >= 0 ? "up" : "muted";
+        const dnCls = typeof it.distLower === "number" && it.distLower <= 0 ? "down" : "muted";
         return `<tr>
           <td>${it.symbol}</td>
           <td>${it.date ?? "-"}</td>
           <td>${it.close ?? "-"}</td>
           <td>${it.upper ?? "-"}</td>
           <td>${it.lower ?? "-"}</td>
+          <td class="${upCls}">${fmtPct(it.distUpper)}</td>
+          <td class="${dnCls}">${fmtPct(it.distLower)}</td>
           <td class="${cls}">${label}</td>
         </tr>`;
       }).join("");
@@ -103,6 +208,20 @@
         render();
       });
     });
+
+    document.querySelectorAll("th[data-key]").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.key;
+        if (sortKey === key) {
+          sortAsc = !sortAsc;
+        } else {
+          sortKey = key;
+          sortAsc = true;
+        }
+        render();
+      });
+    });
+
     document.getElementById("search").addEventListener("input", render);
     loadSignals();
   </script>
