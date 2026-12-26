@@ -1,0 +1,51 @@
+{
+  "updated_at": "2026-12-26T01:21:09.197745+00:00",
+  "params": {
+    "length": 14,
+    "k": 1.0,
+    "method": "atr",
+    "interval": "1d"
+  },
+  "items": [
+    {
+      "symbol": "01177.HK",
+      "signal": "INSUFFICIENT_DATA"
+    },
+    {
+      "symbol": "01651.HK",
+      "signal": "INSUFFICIENT_DATA"
+    },
+    {
+      "symbol": "00697.HK",
+      "signal": "INSUFFICIENT_DATA"
+    },
+    {
+      "symbol": "02318.HK",
+      "signal": "INSUFFICIENT_DATA"
+    },
+    {
+      "symbol": "01093.HK",
+      "signal": "INSUFFICIENT_DATA"
+    },
+    {
+      "symbol": "02692.HK",
+      "signal": "INSUFFICIENT_DATA"
+    },
+    {
+      "symbol": "09880.HK",
+      "signal": "INSUFFICIENT_DATA"
+    },
+    {
+      "symbol": "09660.HK",
+      "signal": "INSUFFICIENT_DATA"
+    },
+    {
+      "symbol": "0700.HK",
+      "date": "2026-12-24",
+      "close": 358.8,
+      "upper": 399.2439,
+      "lower": 356.0704,
+      "signal": "NONE"
+    }
+  ]
+}
