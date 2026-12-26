@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Triangle Breakout Dashboard</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #e2e8f0; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #e2e8f0; }
     .toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0; }
     button, input { padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; }
     button.active { background: #2563eb; border-color: #3b82f6; }
@@ -23,7 +23,7 @@
     <button class="active" data-filter="ALL">全部</button>
     <button data-filter="UPPER_BREAKOUT">上突破</button>
     <button data-filter="LOWER_BREAKOUT">下突破</button>
-    <input id="search" type="search" placeholder="搜尋代號（如 NVDA）" />
+    <input id="search" type="search" placeholder="搜尋代號（如 00700.HK、NVDA）" />
   </div>
   <table>
     <thead>
@@ -33,6 +33,9 @@
   </table>
 
   <script>
+    const RAW_JSON_URL =
+      "https://raw.githubusercontent.com/gtong814/triangle-breakout-dashboard-/main/data/signals.json";
+
     let items = [];
     let filter = "ALL";
 
@@ -58,14 +61,39 @@
       }).join("");
     }
 
-    fetch("../data/signals.json")
-      .then(r => r.json())
-      .then(data => {
-        items = data.items || [];
-        document.getElementById("meta").textContent =
-          `更新時間 (UTC)：${data.updated_at}｜參數：length=${data.params.length}, k=${data.params.k}, method=${data.params.method}`;
-        render();
-      });
+    async function loadSignals() {
+      const urls = [
+        RAW_JSON_URL,
+        "./signals.json",
+      ];
+      const errors = [];
+
+      for (const base of urls) {
+        const url = `${base}${base.includes("?") ? "&" : "?"}t=${Date.now()}`;
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) {
+            errors.push(`${base} -> HTTP ${res.status}`);
+            continue;
+          }
+          const txt = await res.text();
+          if (txt.trim().startsWith("<")) {
+            errors.push(`${base} -> 收到 HTML 而非 JSON`);
+            continue;
+          }
+          const data = JSON.parse(txt);
+          items = data.items || [];
+          document.getElementById("meta").textContent =
+            `更新時間 (UTC)：${data.updated_at}｜參數：length=${data.params.length}, k=${data.params.k}, method=${data.params.method}`;
+          render();
+          return;
+        } catch (err) {
+          errors.push(`${base} -> ${err.message}`);
+        }
+      }
+
+      document.getElementById("meta").textContent = "載入資料失敗：" + errors.join(" | ");
+    }
 
     document.querySelectorAll("button[data-filter]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -76,6 +104,7 @@
       });
     });
     document.getElementById("search").addEventListener("input", render);
+    loadSignals();
   </script>
 </body>
 </html>
