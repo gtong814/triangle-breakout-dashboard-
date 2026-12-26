@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T01:35:48.639784+00:00",
+  "updated_at": "2026-12-26T01:39:52.153888+00:00",
   "params": {
     "length": 14,
     "k": 1.0,
@@ -11,10 +11,11 @@
       "symbol": "0700.HK",
       "date": "2026-12-24",
       "close": 358.8,
-      "upper": 358.0018,
+      "upper": 340.9323,
       "lower": 678.1547,
       "signal": "NONE",
-      "source": "yfinance"
+      "source": "yfinance",
+      "error": null
     },
     {
       "symbol": "01177.HK",
@@ -23,7 +24,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     },
     {
       "symbol": "01651.HK",
@@ -32,7 +34,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     },
     {
       "symbol": "00697.HK",
@@ -41,7 +44,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     },
     {
       "symbol": "02318.HK",
@@ -50,7 +54,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     },
     {
       "symbol": "01093.HK",
@@ -59,7 +64,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     },
     {
       "symbol": "02692.HK",
@@ -68,7 +74,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     },
     {
       "symbol": "09880.HK",
@@ -77,7 +84,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     },
     {
       "symbol": "09660.HK",
@@ -86,7 +94,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     },
     {
       "symbol": "02276.HK",
@@ -95,7 +104,8 @@
       "upper": null,
       "lower": null,
       "signal": "NO_DATA",
-      "source": "none"
+      "source": "none",
+      "error": "akshare:0;yfinance:0;stooq:0"
     }
   ]
 }
