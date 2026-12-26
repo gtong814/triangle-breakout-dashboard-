@@ -4,7 +4,16 @@ import time
 from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
-import yfinance as yf
+
+try:
+    import akshare as ak
+except Exception:
+    ak = None
+
+try:
+    import yfinance as yf
+except Exception:
+    yf = None
 
 TICKERS = [
     "0700.HK",
@@ -25,47 +34,125 @@ K_SLOPE = 1.0
 METHOD = "atr"
 
 
+def normalize_ohlc(df: pd.DataFrame) -> pd.DataFrame:
+    if df is None or df.empty:
+        return pd.DataFrame()
+    if isinstance(df.columns, pd.MultiIndex):
+        df = df.copy()
+        df.columns = df.columns.get_level_values(0)
+
+    rename_map = {
+        "日期": "Date",
+        "开盘": "Open",
+        "開盤": "Open",
+        "收盘": "Close",
+        "收盤": "Close",
+        "最高": "High",
+        "最低": "Low",
+        "成交量": "Volume",
+        "open": "Open",
+        "high": "High",
+        "low": "Low",
+        "close": "Close",
+    }
+    df = df.rename(columns=rename_map)
+
+    if "Date" in df.columns:
+        df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+        df = df.dropna(subset=["Date"]).set_index("Date")
+    else:
+        df.index = pd.to_datetime(df.index, errors="coerce")
+        df = df[df.index.notna()]
+
+    needed = ["High", "Low", "Close"]
+    if not set(needed).issubset(df.columns):
+        return pd.DataFrame()
+
+    for col in needed:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+
+    return df.dropna(subset=needed).sort_index()
+
+
+def fetch_akshare_hk(symbol: str) -> pd.DataFrame:
+    if ak is None:
+        return pd.DataFrame()
+    code = symbol.replace(".HK", "").zfill(5)
+    for fn_name in ("stock_hk_daily", "stock_hk_hist"):
+        fn = getattr(ak, fn_name, None)
+        if fn is None:
+            continue
+        try:
+            if fn_name == "stock_hk_daily":
+                raw = fn(symbol=code, adjust="qfq")
+            else:
+                raw = fn(symbol=code, period="daily", adjust="qfq")
+            df = normalize_ohlc(raw)
+            if not df.empty:
+                return df.tail(200)
+        except Exception:
+            continue
+    return pd.DataFrame()
+
+
+def fetch_yfinance_hk(symbol: str) -> pd.DataFrame:
+    if yf is None:
+        return pd.DataFrame()
+    code4 = symbol.replace(".HK", "").zfill(4) + ".HK"
+    candidates = [symbol, code4] if code4 != symbol else [symbol]
+    for sym in candidates:
+        for wait in (0, 1.5):
+            if wait:
+                time.sleep(wait)
+            try:
+                raw = yf.download(
+                    sym,
+                    period=PERIOD,
+                    interval=INTERVAL,
+                    auto_adjust=True,
+                    progress=False,
+                    threads=False,
+                )
+                df = normalize_ohlc(raw)
+                if not df.empty:
+                    return df.tail(200)
+            except Exception:
+                continue
+    return pd.DataFrame()
+
+
 def fetch_stooq_hk(symbol: str) -> pd.DataFrame:
     code = symbol.replace(".HK", "").lstrip("0") or "0"
     url = f"https://stooq.com/q/d/l/?s={code}.hk&i=d"
     try:
-        df = pd.read_csv(url)
-        if df.empty or "Close" not in df.columns:
-            return pd.DataFrame()
-        df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
-        df = df.dropna(subset=["Date", "High", "Low", "Close"]).set_index("Date").sort_index()
-        return df.tail(180)
+        raw = pd.read_csv(url)
+        df = normalize_ohlc(raw)
+        if not df.empty:
+            return df.tail(200)
     except Exception:
-        return pd.DataFrame()
+        pass
+    return pd.DataFrame()
 
 
-def fetch_history(symbol: str) -> tuple[pd.DataFrame, str]:
-    for wait in (0, 1.5):
-        if wait:
-            time.sleep(wait)
-        try:
-            df = yf.download(
-                symbol,
-                period=PERIOD,
-                interval=INTERVAL,
-                auto_adjust=True,
-                progress=False,
-                threads=False,
-            )
-            if isinstance(df.columns, pd.MultiIndex):
-                df.columns = df.columns.get_level_values(0)
-            if not df.empty and {"High", "Low", "Close"}.issubset(df.columns):
-                clean = df.dropna(subset=["High", "Low", "Close"])
-                if len(clean) >= LENGTH * 3 + 2:
-                    return clean, "yfinance"
-        except Exception:
-            pass
+def fetch_history(symbol: str) -> tuple[pd.DataFrame, str, str | None]:
+    errors = []
 
-    stooq_df = fetch_stooq_hk(symbol)
-    if not stooq_df.empty and len(stooq_df) >= LENGTH * 3 + 2:
-        return stooq_df, "stooq"
+    df_ak = fetch_akshare_hk(symbol)
+    if len(df_ak) >= LENGTH * 3 + 2:
+        return df_ak, "akshare", None
+    errors.append(f"akshare:{len(df_ak)}")
 
-    return pd.DataFrame(), "none"
+    df_yf = fetch_yfinance_hk(symbol)
+    if len(df_yf) >= LENGTH * 3 + 2:
+        return df_yf, "yfinance", None
+    errors.append(f"yfinance:{len(df_yf)}")
+
+    df_st = fetch_stooq_hk(symbol)
+    if len(df_st) >= LENGTH * 3 + 2:
+        return df_st, "stooq", None
+    errors.append(f"stooq:{len(df_st)}")
+
+    return pd.DataFrame(), "none", ";".join(errors)
 
 
 def compute_slope(df: pd.DataFrame, length: int, k: float, method: str) -> pd.Series:
@@ -91,9 +178,9 @@ def compute_slope(df: pd.DataFrame, length: int, k: float, method: str) -> pd.Se
 
 
 def detect_triangle_breakout(symbol: str) -> dict:
-    df, source = fetch_history(symbol)
+    df, source, err = fetch_history(symbol)
     if df.empty:
-        print(f"[WARN] {symbol}: NO_DATA")
+        print(f"[WARN] {symbol}: NO_DATA ({err})")
         return {
             "symbol": symbol,
             "date": None,
@@ -102,6 +189,7 @@ def detect_triangle_breakout(symbol: str) -> dict:
             "lower": None,
             "signal": "NO_DATA",
             "source": source,
+            "error": err,
         }
 
     print(f"[OK] {symbol}: rows={len(df)} source={source} last={df.index[-1].date()}")
@@ -155,6 +243,7 @@ def detect_triangle_breakout(symbol: str) -> dict:
         "lower": None if np.isnan(l_now) else round(l_now, 4),
         "signal": signal,
         "source": source,
+        "error": None,
     }
 
 
@@ -162,7 +251,7 @@ def main() -> None:
     results = []
     for ticker in TICKERS:
         results.append(detect_triangle_breakout(ticker))
-        time.sleep(1.0)
+        time.sleep(0.8)
 
     payload = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
