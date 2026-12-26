@@ -4,16 +4,7 @@ import time
 from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
-
-try:
-    import akshare as ak
-except Exception:
-    ak = None
-
-try:
-    import yfinance as yf
-except Exception:
-    yf = None
+import requests
 
 TICKERS = [
     "0700.HK",
@@ -27,132 +18,60 @@ TICKERS = [
     "09660.HK",
     "02276.HK",
 ]
-PERIOD = "1y"
+RANGE = "1y"
 INTERVAL = "1d"
 LENGTH = 14
 K_SLOPE = 1.0
 METHOD = "atr"
 
-
-def normalize_ohlc(df: pd.DataFrame) -> pd.DataFrame:
-    if df is None or df.empty:
-        return pd.DataFrame()
-    if isinstance(df.columns, pd.MultiIndex):
-        df = df.copy()
-        df.columns = df.columns.get_level_values(0)
-
-    rename_map = {
-        "日期": "Date",
-        "开盘": "Open",
-        "開盤": "Open",
-        "收盘": "Close",
-        "收盤": "Close",
-        "最高": "High",
-        "最低": "Low",
-        "成交量": "Volume",
-        "open": "Open",
-        "high": "High",
-        "low": "Low",
-        "close": "Close",
-    }
-    df = df.rename(columns=rename_map)
-
-    if "Date" in df.columns:
-        df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
-        df = df.dropna(subset=["Date"]).set_index("Date")
-    else:
-        df.index = pd.to_datetime(df.index, errors="coerce")
-        df = df[df.index.notna()]
-
-    needed = ["High", "Low", "Close"]
-    if not set(needed).issubset(df.columns):
-        return pd.DataFrame()
-
-    for col in needed:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-
-    return df.dropna(subset=needed).sort_index()
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json",
+}
 
 
-def fetch_akshare_hk(symbol: str) -> pd.DataFrame:
-    if ak is None:
-        return pd.DataFrame()
-    code = symbol.replace(".HK", "").zfill(5)
-    for fn_name in ("stock_hk_daily", "stock_hk_hist"):
-        fn = getattr(ak, fn_name, None)
-        if fn is None:
-            continue
-        try:
-            if fn_name == "stock_hk_daily":
-                raw = fn(symbol=code, adjust="qfq")
-            else:
-                raw = fn(symbol=code, period="daily", adjust="qfq")
-            df = normalize_ohlc(raw)
-            if not df.empty:
-                return df.tail(200)
-        except Exception:
-            continue
-    return pd.DataFrame()
+def fetch_yahoo_chart(symbol: str) -> tuple[pd.DataFrame, str | None]:
+    code = symbol.replace(".HK", "").zfill(4)
+    candidates = [f"{code}.HK", symbol]
+    seen = []
+    symbols = [s for s in candidates if not (s in seen or seen.append(s))]
 
-
-def fetch_yfinance_hk(symbol: str) -> pd.DataFrame:
-    if yf is None:
-        return pd.DataFrame()
-    code4 = symbol.replace(".HK", "").zfill(4) + ".HK"
-    candidates = [symbol, code4] if code4 != symbol else [symbol]
-    for sym in candidates:
-        for wait in (0, 1.5):
-            if wait:
-                time.sleep(wait)
+    last_err = None
+    for sym in symbols:
+        for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+            url = f"https://{host}/v8/finance/chart/{sym}?range={RANGE}&interval={INTERVAL}&includePrePost=false"
             try:
-                raw = yf.download(
-                    sym,
-                    period=PERIOD,
-                    interval=INTERVAL,
-                    auto_adjust=True,
-                    progress=False,
-                    threads=False,
+                r = requests.get(url, headers=HEADERS, timeout=15)
+                if r.status_code != 200:
+                    last_err = f"{sym}@{host}:HTTP_{r.status_code}"
+                    continue
+                payload = r.json()
+                result = (payload.get("chart") or {}).get("result") or []
+                if not result:
+                    last_err = f"{sym}@{host}:EMPTY_RESULT"
+                    continue
+                res0 = result[0]
+                ts = res0.get("timestamp") or []
+                quote = ((res0.get("indicators") or {}).get("quote") or [{}])[0]
+                df = pd.DataFrame(
+                    {
+                        "Open": quote.get("open"),
+                        "High": quote.get("high"),
+                        "Low": quote.get("low"),
+                        "Close": quote.get("close"),
+                        "Volume": quote.get("volume"),
+                    },
+                    index=pd.to_datetime(ts, unit="s", utc=True).tz_convert("Asia/Hong_Kong").tz_localize(None),
                 )
-                df = normalize_ohlc(raw)
-                if not df.empty:
-                    return df.tail(200)
-            except Exception:
-                continue
-    return pd.DataFrame()
-
-
-def fetch_stooq_hk(symbol: str) -> pd.DataFrame:
-    code = symbol.replace(".HK", "").lstrip("0") or "0"
-    url = f"https://stooq.com/q/d/l/?s={code}.hk&i=d"
-    try:
-        raw = pd.read_csv(url)
-        df = normalize_ohlc(raw)
-        if not df.empty:
-            return df.tail(200)
-    except Exception:
-        pass
-    return pd.DataFrame()
-
-
-def fetch_history(symbol: str) -> tuple[pd.DataFrame, str, str | None]:
-    errors = []
-
-    df_ak = fetch_akshare_hk(symbol)
-    if len(df_ak) >= LENGTH * 3 + 2:
-        return df_ak, "akshare", None
-    errors.append(f"akshare:{len(df_ak)}")
-
-    df_yf = fetch_yfinance_hk(symbol)
-    if len(df_yf) >= LENGTH * 3 + 2:
-        return df_yf, "yfinance", None
-    errors.append(f"yfinance:{len(df_yf)}")
-
-    df_st = fetch_stooq_hk(symbol)
-    if len(df_st) >= LENGTH * 3 + 2:
-        return df_st, "stooq", None
-    errors.append(f"stooq:{len(df_st)}")
-
-    return pd.DataFrame(), "none", ";".join(errors)
+                df = df.dropna(subset=["High", "Low", "Close"]).sort_index()
+                df = df[~df.index.duplicated(keep="last")]
+                if len(df) >= LENGTH * 2 + 2:
+                    return df.tail(200), None
+                last_err = f"{sym}@{host}:ROWS_{len(df)}"
+            except Exception as e:
+                last_err = f"{sym}@{host}:{type(e).__name__}"
+            time.sleep(0.4)
+    return pd.DataFrame(), last_err or "NO_DATA"
 
 
 def compute_slope(df: pd.DataFrame, length: int, k: float, method: str) -> pd.Series:
@@ -178,9 +97,9 @@ def compute_slope(df: pd.DataFrame, length: int, k: float, method: str) -> pd.Se
 
 
 def detect_triangle_breakout(symbol: str) -> dict:
-    df, source, err = fetch_history(symbol)
+    df, err = fetch_yahoo_chart(symbol)
     if df.empty:
-        print(f"[WARN] {symbol}: NO_DATA ({err})")
+        print(f"[WARN] {symbol}: {err}")
         return {
             "symbol": symbol,
             "date": None,
@@ -188,11 +107,10 @@ def detect_triangle_breakout(symbol: str) -> dict:
             "upper": None,
             "lower": None,
             "signal": "NO_DATA",
-            "source": source,
+            "source": "none",
             "error": err,
         }
 
-    print(f"[OK] {symbol}: rows={len(df)} source={source} last={df.index[-1].date()}")
     highs = df["High"].to_numpy(dtype=float)
     lows = df["Low"].to_numpy(dtype=float)
     closes = df["Close"].to_numpy(dtype=float)
@@ -214,8 +132,9 @@ def detect_triangle_breakout(symbol: str) -> dict:
         if lows[i] == np.min(win_l):
             last_pl = lows[i]
             last_slope_pl = slopes[i]
+
         if not np.isnan(last_ph):
-            upper[i] = last_ph if np.isnan(upper[i - 1]) else upper[i - 1] - last_slope_ph
+            upper[i] = last_ph if np.isnan(upper[i - 1]) else max(closes[i] * 0.5, upper[i - 1] - last_slope_ph)
         if not np.isnan(last_pl):
             lower[i] = last_pl if np.isnan(lower[i - 1]) else lower[i - 1] + last_slope_pl
 
@@ -229,12 +148,19 @@ def detect_triangle_breakout(symbol: str) -> dict:
     u_now, u_prev = float(upper[-1]), float(upper[-2])
     l_now, l_prev = float(lower[-1]), float(lower[-2])
 
+    # 防呆：若上下軌倒掛，重置為最近高低點區間參考值
+    if not np.isnan(u_now) and not np.isnan(l_now) and u_now < l_now:
+        u_now = float(np.max(highs[-LENGTH * 2 :]))
+        l_now = float(np.min(lows[-LENGTH * 2 :]))
+        u_prev, l_prev = u_now, l_now
+
     signal = "NONE"
     if not np.isnan(u_now) and not np.isnan(u_prev) and c_prev <= u_prev and c_now > u_now:
         signal = "UPPER_BREAKOUT"
     elif not np.isnan(l_now) and not np.isnan(l_prev) and c_prev >= l_prev and c_now < l_now:
         signal = "LOWER_BREAKOUT"
 
+    print(f"[OK] {symbol}: rows={len(df)} last={df.index[-1].date()} close={c_now:.4f}")
     return {
         "symbol": symbol,
         "date": str(df.index[-1].date()),
@@ -242,7 +168,7 @@ def detect_triangle_breakout(symbol: str) -> dict:
         "upper": None if np.isnan(u_now) else round(u_now, 4),
         "lower": None if np.isnan(l_now) else round(l_now, 4),
         "signal": signal,
-        "source": source,
+        "source": "yahoo_chart",
         "error": None,
     }
 
