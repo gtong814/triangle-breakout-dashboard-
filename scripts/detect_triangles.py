@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-TICKERS = ["AAPL", "MSFT", "NVDA", "TSLA", "SPY", "QQQ", "2330.TW", "0700.HK"]
+TICKERS = ["01177.HK", "01651.HK", "00697.HK", "02318.HK", "01093.HK", "02692.HK", "09880.HK", "09660.HK", "0700.HK"]
 PERIOD = "6mo"
 INTERVAL = "1d"
 LENGTH = 14
