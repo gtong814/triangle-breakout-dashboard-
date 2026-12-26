@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Triangle Breakout Dashboard</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #e2e8f0; }
+    .toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0; }
+    button, input { padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; }
+    button.active { background: #2563eb; border-color: #3b82f6; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #334155; }
+    .up { color: #22c55e; font-weight: 700; }
+    .down { color: #ef4444; font-weight: 700; }
+    .muted { color: #94a3b8; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Triangle Breakout Dashboard</h1>
+  <p class="muted" id="meta">載入中...</p>
+  <div class="toolbar">
+    <button class="active" data-filter="ALL">全部</button>
+    <button data-filter="UPPER_BREAKOUT">上突破</button>
+    <button data-filter="LOWER_BREAKOUT">下突破</button>
+    <input id="search" type="search" placeholder="搜尋代號（如 NVDA）" />
+  </div>
+  <table>
+    <thead>
+      <tr><th>代號</th><th>日期</th><th>收盤價</th><th>上軌</th><th>下軌</th><th>訊號</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    let items = [];
+    let filter = "ALL";
+
+    function render() {
+      const q = document.getElementById("search").value.trim().toUpperCase();
+      const tbody = document.getElementById("rows");
+      const filtered = items.filter(it => {
+        const matchSig = filter === "ALL" || it.signal === filter;
+        const matchQ = !q || (it.symbol || "").toUpperCase().includes(q);
+        return matchSig && matchQ;
+      });
+      tbody.innerHTML = filtered.map(it => {
+        const cls = it.signal === "UPPER_BREAKOUT" ? "up" : it.signal === "LOWER_BREAKOUT" ? "down" : "muted";
+        const label = it.signal === "UPPER_BREAKOUT" ? "▲ 上突破" : it.signal === "LOWER_BREAKOUT" ? "▼ 下突破" : "無突破";
+        return `<tr>
+          <td>${it.symbol}</td>
+          <td>${it.date ?? "-"}</td>
+          <td>${it.close ?? "-"}</td>
+          <td>${it.upper ?? "-"}</td>
+          <td>${it.lower ?? "-"}</td>
+          <td class="${cls}">${label}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    fetch("../data/signals.json")
+      .then(r => r.json())
+      .then(data => {
+        items = data.items || [];
+        document.getElementById("meta").textContent =
+          `更新時間 (UTC)：${data.updated_at}｜參數：length=${data.params.length}, k=${data.params.k}, method=${data.params.method}`;
+        render();
+      });
+
+    document.querySelectorAll("button[data-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("button[data-filter]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        filter = btn.dataset.filter;
+        render();
+      });
+    });
+    document.getElementById("search").addEventListener("input", render);
+  </script>
+</body>
+</html>
