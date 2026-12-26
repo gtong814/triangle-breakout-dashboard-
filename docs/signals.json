@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T01:56:01.848958+00:00",
+  "updated_at": "2026-12-26T02:03:37.679074+00:00",
   "params": {
     "length": 14,
     "k": 1.0,
@@ -10,102 +10,102 @@
     {
       "symbol": "0700.HK",
       "date": "2026-12-24",
-      "close": 358.8,
+      "close": 359.0,
       "upper": 386.6,
       "lower": 333.0,
       "signal": "NONE",
-      "source": "yahoo_chart",
+      "source": "tencent_hk",
       "error": null
     },
     {
       "symbol": "01177.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "01177.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 6.295,
+      "upper": 6.485,
+      "lower": 4.96,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     },
     {
       "symbol": "01651.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "01651.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 42.62,
+      "upper": 42.68,
+      "lower": 28.86,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     },
     {
       "symbol": "00697.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "00697.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 1.355,
+      "upper": 1.41,
+      "lower": 1.05,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     },
     {
       "symbol": "02318.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "02318.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 51.2,
+      "upper": 54.45,
+      "lower": 48.92,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     },
     {
       "symbol": "01093.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "01093.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 8.365,
+      "upper": 8.8,
+      "lower": 7.58,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     },
     {
       "symbol": "02692.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "02692.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 38.88,
+      "upper": 45.98,
+      "lower": 23.5,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     },
     {
       "symbol": "09880.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "09880.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 79.1,
+      "upper": 81.45,
+      "lower": 53.2,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     },
     {
       "symbol": "09660.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "09660.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 3.62,
+      "upper": 3.9,
+      "lower": 2.825,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     },
     {
       "symbol": "02276.HK",
-      "date": null,
-      "close": null,
-      "upper": null,
-      "lower": null,
-      "signal": "NO_DATA",
-      "source": "none",
-      "error": "02276.HK@query2.finance.yahoo.com:HTTP_404"
+      "date": "2026-12-24",
+      "close": 38.88,
+      "upper": 40.8,
+      "lower": 31.82,
+      "signal": "NONE",
+      "source": "tencent_hk",
+      "error": null
     }
   ]
 }
