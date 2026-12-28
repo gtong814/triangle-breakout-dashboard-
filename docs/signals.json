@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T02:03:37.679074+00:00",
+  "updated_at": "2026-12-28T20:15:24.157574+00:00",
   "params": {
     "length": 14,
     "k": 1.0,
@@ -9,9 +9,9 @@
   "items": [
     {
       "symbol": "0700.HK",
-      "date": "2026-12-24",
-      "close": 359.0,
-      "upper": 386.6,
+      "date": "2026-12-28",
+      "close": 351.8,
+      "upper": 378.0,
       "lower": 333.0,
       "signal": "NONE",
       "source": "tencent_hk",
@@ -19,8 +19,8 @@
     },
     {
       "symbol": "01177.HK",
-      "date": "2026-12-24",
-      "close": 6.295,
+      "date": "2026-12-28",
+      "close": 6.08,
       "upper": 6.485,
       "lower": 4.96,
       "signal": "NONE",
@@ -29,8 +29,8 @@
     },
     {
       "symbol": "01651.HK",
-      "date": "2026-12-24",
-      "close": 42.62,
+      "date": "2026-12-28",
+      "close": 40.66,
       "upper": 42.68,
       "lower": 28.86,
       "signal": "NONE",
@@ -39,8 +39,8 @@
     },
     {
       "symbol": "00697.HK",
-      "date": "2026-12-24",
-      "close": 1.355,
+      "date": "2026-12-28",
+      "close": 1.33,
       "upper": 1.41,
       "lower": 1.05,
       "signal": "NONE",
@@ -49,8 +49,8 @@
     },
     {
       "symbol": "02318.HK",
-      "date": "2026-12-24",
-      "close": 51.2,
+      "date": "2026-12-28",
+      "close": 51.5,
       "upper": 54.45,
       "lower": 48.92,
       "signal": "NONE",
@@ -59,8 +59,8 @@
     },
     {
       "symbol": "01093.HK",
-      "date": "2026-12-24",
-      "close": 8.365,
+      "date": "2026-12-28",
+      "close": 7.93,
       "upper": 8.8,
       "lower": 7.58,
       "signal": "NONE",
@@ -69,8 +69,8 @@
     },
     {
       "symbol": "02692.HK",
-      "date": "2026-12-24",
-      "close": 38.88,
+      "date": "2026-12-28",
+      "close": 35.3,
       "upper": 45.98,
       "lower": 23.5,
       "signal": "NONE",
@@ -79,8 +79,8 @@
     },
     {
       "symbol": "09880.HK",
-      "date": "2026-12-24",
-      "close": 79.1,
+      "date": "2026-12-28",
+      "close": 72.45,
       "upper": 81.45,
       "lower": 53.2,
       "signal": "NONE",
@@ -89,9 +89,9 @@
     },
     {
       "symbol": "09660.HK",
-      "date": "2026-12-24",
-      "close": 3.62,
-      "upper": 3.9,
+      "date": "2026-12-28",
+      "close": 3.445,
+      "upper": 3.93,
       "lower": 2.825,
       "signal": "NONE",
       "source": "tencent_hk",
@@ -99,8 +99,8 @@
     },
     {
       "symbol": "02276.HK",
-      "date": "2026-12-24",
-      "close": 38.88,
+      "date": "2026-12-28",
+      "close": 34.02,
       "upper": 40.8,
       "lower": 31.82,
       "signal": "NONE",
